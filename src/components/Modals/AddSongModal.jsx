@@ -506,6 +506,19 @@ const AddSongModal = ({ isOpen, onClose, onAddSong }) => {
                     </button>
                   ))}
                 </div>
+
+                {/* Havoladagi audioni tinglab ko'rish */}
+                {audioUrl && (
+                  <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800 flex items-center justify-between gap-3 mt-2">
+                    <div className="flex items-center gap-2 truncate">
+                      <span className="text-amber-400">🔗</span>
+                      <span className="font-semibold text-slate-300 text-xs truncate">
+                        Havoladagi audio preview:
+                      </span>
+                    </div>
+                    <audio controls src={audioUrl} className="h-8 max-w-[220px]" />
+                  </div>
+                )}
               </div>
             )}
 

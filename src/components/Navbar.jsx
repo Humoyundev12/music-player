@@ -207,15 +207,15 @@ const Navbar = ({
             {isLoggedIn && (
               <button
                 onClick={onOpenProfile}
-                className="flex items-center gap-2 p-1 sm:px-2.5 sm:py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 transition-all text-xs"
+                className="flex items-center gap-1.5 p-1 sm:px-2 sm:py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 transition-all text-xs shrink-0"
                 title="Profilni ochish"
               >
                 <img
                   src={currentUser?.avatar}
                   alt={currentUser?.name}
-                  className="w-7 h-7 rounded-lg object-cover ring-1 ring-amber-500/40"
+                  className="w-7 h-7 rounded-lg object-cover ring-1 ring-amber-500/40 shrink-0"
                 />
-                <span className="hidden md:inline font-bold text-slate-200 truncate max-w-[100px]">
+                <span className="hidden lg:inline font-bold text-slate-200 truncate max-w-[90px]">
                   {currentUser?.name}
                 </span>
               </button>
