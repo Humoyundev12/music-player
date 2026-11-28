@@ -88,6 +88,37 @@ const AudioPlayer = ({
   const isForeign = currentSong.language && currentSong.language !== 'uz';
   const currentLyric = currentSong.lyrics && currentSong.lyrics[activeLyricIndex];
 
+  // Kompyuter va telefonda xavfsiz yuklab olish (Download) funksiyasi
+  const handleDownload = async (e) => {
+    e.stopPropagation();
+    if (!currentSong?.audio_url) return;
+
+    if (currentSong.audio_url.startsWith('data:')) {
+      const link = document.createElement('a');
+      link.href = currentSong.audio_url;
+      link.download = `${currentSong.title} - ${currentSong.artist}.mp3`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      return;
+    }
+
+    try {
+      const response = await fetch(currentSong.audio_url);
+      const blob = await response.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = `${currentSong.title} - ${currentSong.artist}.mp3`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
+    } catch {
+      window.open(currentSong.audio_url, '_blank');
+    }
+  };
+
   return (
     <>
       {/* ========================================================= */}
@@ -95,10 +126,10 @@ const AudioPlayer = ({
       {/* ========================================================= */}
       <div className="fixed bottom-[56px] left-2 right-2 z-30 sm:hidden bg-slate-900/95 backdrop-blur-2xl text-white rounded-2xl shadow-2xl border border-slate-700/60 overflow-hidden transition-all duration-300">
         
-        {/* Progress bar (Yuqori ingichka chiziq) */}
+        {/* Progress bar */}
         <div className="relative w-full h-1 bg-slate-800">
           <div
-            className="h-full bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 transition-all"
+            className="h-full bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 transition-all duration-150"
             style={{ width: `${progressPercent}%` }}
           />
         </div>
@@ -120,7 +151,7 @@ const AudioPlayer = ({
         {/* Mini player asosiy qatori */}
         <div className="flex items-center justify-between p-2 gap-2">
           
-          {/* Chap: Rasm va Qo'shiq ma'lumotlari (bosinganda to'liq sheet ochiladi) */}
+          {/* Chap: Rasm va Qo'shiq ma'lumotlari */}
           <div
             onClick={() => setIsMobileSheetOpen(true)}
             className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer active:opacity-80"
@@ -130,72 +161,86 @@ const AudioPlayer = ({
                 src={coverUrl}
                 alt={currentSong.title}
                 onError={() => setImageError(true)}
-                className="w-full h-full object-cover"
+                className={`w-full h-full object-cover ${isPlaying ? 'animate-vinyl' : ''}`}
               />
               {isPlaying && (
-                <div className="absolute inset-0 bg-black/30 flex items-center justify-center gap-0.5">
-                  <span className="w-0.5 bg-amber-400 h-2.5 animate-bar-1 rounded-full" />
-                  <span className="w-0.5 bg-amber-300 h-3.5 animate-bar-2 rounded-full" />
-                  <span className="w-0.5 bg-amber-400 h-2 animate-bar-3 rounded-full" />
+                <div className="absolute inset-0 bg-black/40 flex items-end justify-center pb-1 gap-0.5">
+                  <span className="w-0.5 bg-amber-400 rounded-full animate-eq-1" />
+                  <span className="w-0.5 bg-orange-400 rounded-full animate-eq-2" />
+                  <span className="w-0.5 bg-amber-300 rounded-full animate-eq-3" />
                 </div>
               )}
             </div>
 
             <div className="min-w-0 flex-1">
-              <h4 className="text-xs font-bold text-white truncate leading-tight">
+              <h4 className="text-xs font-bold text-white truncate">
                 {currentSong.title}
               </h4>
-              <p className="text-[11px] text-slate-400 truncate leading-tight mt-0.5">
+              <p className="text-[11px] text-slate-400 truncate">
                 {currentSong.artist}
               </p>
             </div>
           </div>
 
-          {/* O'ng: Amallar (Like, Play/Pause, Keyingi) */}
-          <div className="flex items-center gap-1 shrink-0">
+          {/* O'ng: Amallar */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {/* Matn va Tarjima */}
+            {currentSong.lyrics && currentSong.lyrics.length > 0 && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenLyrics(currentSong);
+                }}
+                className={`p-2 rounded-xl text-xs font-bold ${
+                  isForeign ? 'text-amber-400 bg-amber-500/15' : 'text-slate-300'
+                }`}
+                title="Matn va Tarjima"
+              >
+                <FaLanguage className="text-sm" />
+              </button>
+            )}
+
             {/* Like */}
             <button
-              onClick={() => onToggleLike(currentSong.id)}
-              className={`p-2 transition-transform active:scale-90 ${
-                currentSong.liked ? 'text-rose-500' : 'text-slate-400 hover:text-white'
-              }`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleLike(currentSong.id);
+              }}
+              className="p-2 text-slate-300 active:scale-90"
             >
-              {currentSong.liked ? <FaHeart className="text-sm" /> : <FaRegHeart className="text-sm" />}
+              {currentSong.liked ? (
+                <FaHeart className="text-rose-500 text-sm" />
+              ) : (
+                <FaRegHeart className="text-sm" />
+              )}
             </button>
 
-            {/* Play / Pause */}
+            {/* Play/Pause */}
             <button
-              onClick={togglePlay}
-              className="w-9 h-9 rounded-full bg-gradient-to-r from-amber-500 to-orange-600 text-white flex items-center justify-center shadow-md shadow-amber-500/30 active:scale-90 transition-transform"
+              onClick={(e) => {
+                e.stopPropagation();
+                togglePlay();
+              }}
+              className="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-500 to-orange-600 text-slate-950 flex items-center justify-center shadow-md active:scale-95"
             >
               {isPlaying ? <FaPause className="text-xs" /> : <FaPlay className="text-xs ml-0.5" />}
-            </button>
-
-            {/* To'liq oynani ochish tugmasi */}
-            <button
-              onClick={() => setIsMobileSheetOpen(true)}
-              className="p-2 text-slate-400 hover:text-white active:scale-90"
-              title="Kattalashtirish"
-            >
-              <FaExpandAlt className="text-xs" />
             </button>
           </div>
 
         </div>
-
       </div>
 
       {/* ========================================================= */}
-      {/* 2. MOBIL TO'LIQ PLAYER SHEET (Spotify / Apple Music uslubi) */}
+      {/* 2. MOBIL FULL-SCREEN SHEET (Telefonlar uchun kengaytirilgan) */}
       {/* ========================================================= */}
       {isMobileSheetOpen && (
-        <div className="fixed inset-0 z-50 sm:hidden bg-gradient-to-b from-slate-900 via-slate-950 to-black text-white flex flex-col justify-between p-5 pb-8 animate-in slide-in-from-bottom duration-300">
+        <div className="fixed inset-0 z-50 sm:hidden bg-slate-950/98 backdrop-blur-2xl flex flex-col p-6 animate-in slide-in-from-bottom duration-300 select-none overflow-y-auto no-scrollbar">
           
-          {/* Sheet Yuqori qismi (Yopish tugmasi & Sarlavha) */}
-          <div className="flex items-center justify-between">
+          {/* Yuqori qator: Yopish, Sarlavha, Like */}
+          <div className="flex items-center justify-between pb-4 border-b border-slate-800">
             <button
               onClick={() => setIsMobileSheetOpen(false)}
-              className="p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white active:scale-95 transition-all"
+              className="p-2.5 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 text-slate-300 transition-all"
             >
               <FaChevronDown className="text-sm" />
             </button>
@@ -217,14 +262,14 @@ const AudioPlayer = ({
             </button>
           </div>
 
-          {/* O'rta qism: Katta Cover Rasm va Sarlavha */}
-          <div className="my-auto py-4 flex flex-col items-center text-center">
+          {/* O'rta qism: Katta Cover Rasm va Vinyl effekti */}
+          <div className="my-auto py-6 flex flex-col items-center text-center">
             <div className="relative w-64 h-64 rounded-3xl overflow-hidden shadow-2xl shadow-amber-500/20 ring-2 ring-amber-500/30 mb-5">
               <img
                 src={coverUrl}
                 alt={currentSong.title}
                 onError={() => setImageError(true)}
-                className="w-full h-full object-cover"
+                className={`w-full h-full object-cover ${isPlaying ? 'animate-vinyl' : ''}`}
               />
               {isPlaying && (
                 <div className="absolute top-3 right-3 px-2 py-1 rounded-full bg-black/60 backdrop-blur-md text-[10px] font-bold text-amber-400 flex items-center gap-1 border border-amber-500/30">
@@ -328,7 +373,7 @@ const AudioPlayer = ({
               {/* Katta Play/Pause tugmasi */}
               <button
                 onClick={togglePlay}
-                className="w-16 h-16 rounded-full bg-gradient-to-tr from-amber-500 via-orange-500 to-amber-600 text-white flex items-center justify-center shadow-xl shadow-amber-500/40 active:scale-95 transition-all"
+                className="w-16 h-16 rounded-full bg-gradient-to-tr from-amber-500 via-orange-500 to-amber-600 text-slate-950 flex items-center justify-center shadow-xl shadow-amber-500/40 active:scale-95 transition-all font-bold animate-glow-ring"
               >
                 {isPlaying ? <FaPause className="text-xl" /> : <FaPlay className="text-xl ml-1" />}
               </button>
@@ -353,7 +398,7 @@ const AudioPlayer = ({
 
             </div>
 
-            {/* Qo'shimcha tugmalar (Matn, Izohlar) */}
+            {/* Qo'shimcha tugmalar (Matn, Izohlar, Yuklab olish) */}
             <div className="flex items-center justify-around pt-2 border-t border-slate-800">
               <button
                 onClick={() => onOpenLyrics(currentSong)}
@@ -361,6 +406,14 @@ const AudioPlayer = ({
               >
                 <FaLanguage className="text-sm" />
                 <span>Matn va Tarjima</span>
+              </button>
+
+              <button
+                onClick={handleDownload}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 text-xs font-semibold text-slate-300"
+              >
+                <FaDownload className="text-sm" />
+                <span>Yuklab olish</span>
               </button>
 
               <button
@@ -380,32 +433,33 @@ const AudioPlayer = ({
       {/* ========================================================= */}
       {/* 3. DESKTOP AUDIO PLAYER (Kompyuter va planshetlar uchun)   */}
       {/* ========================================================= */}
-      <div className="hidden sm:block fixed bottom-0 left-0 right-0 z-50 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-t border-slate-200 dark:border-slate-800 shadow-2xl transition-all">
+      <div className="hidden sm:block fixed bottom-0 left-0 right-0 z-50 bg-[#080d18]/95 backdrop-blur-2xl border-t border-slate-800 shadow-2xl transition-all">
         
         {/* Ruscha / Chet tili qo'shiqlari uchun jonli subtitr va o'zbekcha tarjima sahnasi */}
         {isForeign && currentLyric && (
-          <div className="bg-gradient-to-r from-slate-900 via-amber-950/70 to-slate-900 text-white border-b border-amber-500/30 px-4 py-2 transition-all">
+          <div className="bg-gradient-to-r from-slate-950 via-amber-950/70 to-slate-950 text-white border-b border-amber-500/30 px-4 py-2 transition-all">
             <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
               
-              <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500 text-white shrink-0 flex items-center gap-1 shadow-sm">
+              <div className="flex items-center gap-3 min-w-0 flex-1">
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500 text-slate-950 shrink-0 flex items-center gap-1 shadow-sm">
                   <FaLanguage /> 
                   {currentSong.language === 'ru' ? '🇷🇺 Ruscha' : '🇬🇧 Inglizcha'} ➔ 🇺🇿 O'zbekcha
                 </span>
 
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 flex items-center gap-3">
                   <p className="text-xs font-bold text-white truncate leading-tight">
                     "{currentLyric.original}"
                   </p>
-                  <p className="text-[11px] font-semibold text-amber-300 truncate leading-tight italic mt-0.5">
-                    👉 Tarjimasi: "{currentLyric.translation}"
+                  <span className="text-amber-500 font-bold text-xs shrink-0">➔</span>
+                  <p className="text-xs font-bold text-amber-300 truncate leading-tight italic">
+                    "{currentLyric.translation}"
                   </p>
                 </div>
               </div>
 
               <button
                 onClick={() => onOpenLyrics(currentSong)}
-                className="shrink-0 px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-[11px] font-bold text-white flex items-center gap-1.5 transition-all shadow-sm active:scale-95"
+                className="shrink-0 px-3 py-1 rounded-xl bg-amber-500 hover:bg-amber-400 text-[11px] font-extrabold text-slate-950 flex items-center gap-1.5 transition-all shadow-md active:scale-95"
               >
                 <span>To'liq tarjima</span>
               </button>
@@ -416,18 +470,18 @@ const AudioPlayer = ({
 
         {/* Audio xatolik xabari */}
         {audioError && (
-          <div className="bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs px-4 py-1 text-center font-medium border-b border-amber-500/20">
+          <div className="bg-amber-500/10 text-amber-400 text-xs px-4 py-1.5 text-center font-medium border-b border-amber-500/20">
             ⚠️ {audioError}
           </div>
         )}
 
-        {/* Progress slider */}
-        <div className="relative w-full h-1 group cursor-pointer bg-slate-200 dark:bg-slate-800">
+        {/* Progress slider (Desktop) */}
+        <div className="relative w-full h-1.5 group cursor-pointer bg-slate-800">
           <div
             className="h-full bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 relative transition-all"
             style={{ width: `${progressPercent}%` }}
           >
-            <div className="opacity-0 group-hover:opacity-100 absolute right-0 top-1/2 -translate-y-1/2 w-3 h-3 bg-white rounded-full shadow-md transition-opacity" />
+            <div className="opacity-0 group-hover:opacity-100 absolute right-0 top-1/2 -translate-y-1/2 w-3.5 h-3.5 bg-amber-400 rounded-full shadow-lg shadow-amber-500/50 transition-opacity ring-2 ring-white" />
           </div>
           <input
             type="range"
@@ -439,35 +493,45 @@ const AudioPlayer = ({
           />
         </div>
 
-        <div className="max-w-7xl mx-auto px-4 py-2 sm:py-3 flex items-center justify-between gap-4">
+        <div className="max-w-7xl mx-auto px-4 py-2.5 sm:py-3.5 flex items-center justify-between gap-4">
           
-          {/* Chap qism: Rasm, nom, ijrochi va like */}
+          {/* Chap qism: Rasm, nom, ijrochi, equalizer va like */}
           <div className="flex items-center gap-3 min-w-0 max-w-[32%]">
-            <img
-              src={coverUrl}
-              alt={currentSong.title}
-              onError={() => setImageError(true)}
-              className="w-12 h-12 rounded-xl object-cover shadow-sm shrink-0 border border-slate-200 dark:border-slate-800 ring-1 ring-amber-500/30"
-            />
+            <div className="relative w-12 h-12 rounded-xl overflow-hidden shrink-0 border border-slate-700/80 ring-1 ring-amber-500/30">
+              <img
+                src={coverUrl}
+                alt={currentSong.title}
+                onError={() => setImageError(true)}
+                className={`w-full h-full object-cover ${isPlaying ? 'animate-vinyl' : ''}`}
+              />
+              {isPlaying && (
+                <div className="absolute inset-0 bg-black/40 flex items-end justify-center pb-1 gap-0.5">
+                  <span className="w-0.5 bg-amber-400 rounded-full animate-eq-1" />
+                  <span className="w-0.5 bg-orange-400 rounded-full animate-eq-2" />
+                  <span className="w-0.5 bg-amber-300 rounded-full animate-eq-3" />
+                </div>
+              )}
+            </div>
+
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <h4 className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                <h4 className="text-sm font-bold text-white truncate">
                   {currentSong.title}
                 </h4>
                 {isForeign && (
-                  <span className="text-[9px] px-1.5 py-0.2 rounded font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 shrink-0">
-                    {currentSong.language === 'ru' ? '🇷🇺 Rus' : '🇬🇧 Ing'}
+                  <span className="text-[9px] px-1.5 py-0.2 rounded font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 shrink-0">
+                    {currentSong.language === 'ru' ? 'RU' : 'EN'}
                   </span>
                 )}
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+              <p className="text-xs text-slate-400 truncate">
                 {currentSong.artist}
               </p>
             </div>
 
             <button
               onClick={() => onToggleLike(currentSong.id)}
-              className={`p-2 rounded-full transition-all shrink-0 ${
+              className={`p-2 rounded-full transition-all shrink-0 active:scale-90 ${
                 currentSong.liked
                   ? 'text-rose-500 hover:scale-110'
                   : 'text-slate-400 hover:text-rose-500'
@@ -487,8 +551,8 @@ const AudioPlayer = ({
                 onClick={toggleShuffle}
                 className={`p-2 rounded-full text-xs sm:text-sm transition-all ${
                   isShuffle
-                    ? 'text-amber-500 dark:text-amber-400'
-                    : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
+                    ? 'text-amber-400'
+                    : 'text-slate-400 hover:text-white'
                 }`}
                 title="Aralashtirish (Shuffle)"
               >
@@ -498,7 +562,7 @@ const AudioPlayer = ({
               {/* Oldingi */}
               <button
                 onClick={() => prevSong(songsList)}
-                className="p-2 rounded-full text-slate-600 dark:text-slate-300 hover:text-amber-500 dark:hover:text-amber-400 transition-all active:scale-90"
+                className="p-2 rounded-full text-slate-300 hover:text-amber-400 transition-all active:scale-90"
                 title="Oldingi"
               >
                 <FaStepBackward className="text-sm" />
@@ -507,7 +571,7 @@ const AudioPlayer = ({
               {/* Play / Pause */}
               <button
                 onClick={togglePlay}
-                className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white flex items-center justify-center shadow-lg shadow-amber-500/25 active:scale-95 transition-all"
+                className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 flex items-center justify-center shadow-lg shadow-amber-500/30 active:scale-95 transition-all font-bold animate-glow-ring"
                 title={isPlaying ? 'Pauza' : 'Ijro'}
               >
                 {isPlaying ? <FaPause className="text-sm" /> : <FaPlay className="text-sm ml-0.5" />}
@@ -516,7 +580,7 @@ const AudioPlayer = ({
               {/* Keyingi */}
               <button
                 onClick={() => nextSong(songsList)}
-                className="p-2 rounded-full text-slate-600 dark:text-slate-300 hover:text-amber-500 dark:hover:text-amber-400 transition-all active:scale-90"
+                className="p-2 rounded-full text-slate-300 hover:text-amber-400 transition-all active:scale-90"
                 title="Keyingi"
               >
                 <FaStepForward className="text-sm" />
@@ -527,8 +591,8 @@ const AudioPlayer = ({
                 onClick={toggleLoop}
                 className={`p-2 rounded-full text-xs sm:text-sm transition-all ${
                   isLoop
-                    ? 'text-amber-500 dark:text-amber-400'
-                    : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
+                    ? 'text-amber-400'
+                    : 'text-slate-400 hover:text-white'
                 }`}
                 title="Takrorlash (Repeat)"
               >
@@ -539,64 +603,63 @@ const AudioPlayer = ({
 
             {/* Vaqt ko'rsatkichi */}
             <div className="flex items-center gap-2 w-full text-[11px] font-mono text-slate-400">
-              <span>{formatTime(currentTime)}</span>
-              <div className="flex-1 relative h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+              <span className="w-10 text-right">{formatTime(currentTime)}</span>
+              <div className="flex-1 relative h-1 bg-slate-800 rounded-full overflow-hidden">
                 <div
                   className="h-full bg-gradient-to-r from-amber-500 to-orange-500 rounded-full"
                   style={{ width: `${progressPercent}%` }}
                 />
               </div>
-              <span>{formatTime(duration)}</span>
+              <span className="w-10">{formatTime(duration)}</span>
             </div>
 
           </div>
 
-          {/* O'ng qism: Matn va Tarjima, Izohlar va Ovoz */}
+          {/* O'ng qism: Matn va Tarjima, Izohlar, Yuklab olish va Ovoz */}
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             
-            {/* Musiqani saqlash / yuklab olish */}
-            <a
-              href={currentSong.audio_url}
-              download={`${currentSong.title} - ${currentSong.artist}.mp3`}
-              target="_blank"
-              rel="noreferrer"
-              className="p-2 rounded-xl text-slate-400 hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all"
-              title="Musiqani saqlash / yuklab olish (MP3)"
+            {/* Musiqani saqlash / yuklab olish (Desktop) */}
+            <button
+              onClick={handleDownload}
+              className="p-2.5 rounded-xl text-slate-400 hover:text-amber-400 hover:bg-slate-800 transition-all active:scale-90"
+              title="Musiqani kompyuterga yuklab olish (MP3)"
             >
               <FaDownload className="text-sm" />
-            </a>
+            </button>
 
             {/* Matn va Tarjima tugmasi */}
             <button
               onClick={() => onOpenLyrics(currentSong)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all active:scale-95 ${
                 isForeign
-                  ? 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/30'
-                  : 'text-slate-500 hover:text-amber-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  ? 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40'
+                  : 'text-slate-300 hover:text-amber-400 hover:bg-slate-800'
               }`}
               title="Qo'shiq matni va o'zbekcha tarjimasini ko'rish"
             >
-              <FaLanguage className="text-base" />
+              <FaLanguage className="text-base text-amber-400" />
               <span>{isForeign ? "Tarjimasi" : "Matni"}</span>
             </button>
 
             {/* Izohlar tugmasi */}
             <button
               onClick={() => onOpenComment(currentSong)}
-              className="flex items-center gap-1.5 p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all"
+              className="flex items-center gap-1.5 p-2 rounded-xl text-slate-400 hover:text-amber-400 hover:bg-slate-800 transition-all active:scale-95"
               title="Izohlarni ochish"
             >
               <FaRegComment className="text-base" />
-              <span className="text-xs font-semibold">
-                {commentCount > 0 ? commentCount : ''}
-              </span>
+              {commentCount > 0 && (
+                <span className="text-xs font-semibold text-amber-400">
+                  {commentCount}
+                </span>
+              )}
             </button>
 
             {/* Ovoz sozlamasi */}
-            <div className="hidden lg:flex items-center gap-2">
+            <div className="hidden lg:flex items-center gap-2 pl-1 border-l border-slate-800">
               <button
                 onClick={toggleMute}
-                className="text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white transition-colors"
+                className="text-slate-400 hover:text-white transition-colors"
                 title={isMuted ? "Ovozni yoqish" : "Ovozni o'chirish"}
               >
                 {isMuted || volume === 0 ? <FaVolumeMute className="text-base" /> : <FaVolumeUp className="text-base" />}
@@ -608,7 +671,7 @@ const AudioPlayer = ({
                 step={0.02}
                 value={isMuted ? 0 : volume}
                 onChange={(e) => setVolume(Number(e.target.value))}
-                className="w-16 accent-amber-500 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg cursor-pointer"
+                className="w-16 accent-amber-500 h-1.5 bg-slate-800 rounded-lg cursor-pointer"
               />
             </div>
 

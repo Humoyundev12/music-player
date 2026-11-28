@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Oilada Davlat Ramzlari — Video Kontent Tahlili</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+    body {
+      background: #080c14;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 20px;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 16px;
+      max-width: 960px;
+    }
+    .badge {
+      display: inline-block;
+      background: #0f2744;
+      color: #38bdf8;
+      padding: 5px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      border: 1px solid #1e3a8a;
+      margin-bottom: 8px;
+    }
+    h1 {
+      font-size: 24px;
+      color: #38bdf8;
+      letter-spacing: -0.5px;
+    }
+    .subtitle-meta {
+      color: #94a3b8;
+      font-size: 13px;
+      margin-top: 4px;
+    }
+    .video-container {
+      position: relative;
+      width: 100%;
+      max-width: 960px;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 25px 60px rgba(0,0,0,0.8), 0 0 30px rgba(2, 132, 199, 0.25);
+      border: 1px solid #1e293b;
+    }
+    .slide-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      transition: opacity 0.8s ease-in-out;
+      overflow: hidden;
+    }
+    .slide-layer.active {
+      opacity: 1;
+      z-index: 2;
+    }
+    .slide-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scale(1);
+      transition: transform 6s ease-out;
+    }
+    .slide-layer.active .slide-img {
+      transform: scale(1.1) translate(-0.5%, -0.5%);
+    }
+    .step-pill {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(8px);
+      border: 1px solid #0284c7;
+      color: #38bdf8;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 14px;
+      font-weight: 700;
+      z-index: 5;
+    }
+    .video-overlay {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 24px 24px 70px 24px;
+      background: linear-gradient(to top, rgba(8,12,20,0.95) 0%, rgba(8,12,20,0.6) 55%, transparent 100%);
+      z-index: 5;
+      pointer-events: none;
+    }
+    .scene-title {
+      font-size: 22px;
+      font-weight: 800;
+      margin-bottom: 10px;
+      color: #f8fafc;
+      text-shadow: 0 2px 8px rgba(0,0,0,0.9);
+    }
+    .subtitles {
+      font-size: 19px;
+      font-weight: 600;
+      color: #ffffff;
+      line-height: 1.45;
+      max-width: 880px;
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(10px);
+      padding: 12px 20px;
+      border-radius: 10px;
+      border-left: 5px solid #38bdf8;
+      display: inline-block;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+    }
+    .controls-bar {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 58px;
+      background: rgba(11, 17, 30, 0.95);
+      backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      padding: 0 18px;
+      gap: 12px;
+      z-index: 10;
+      border-top: 1px solid rgba(255,255,255,0.1);
+    }
+    .btn {
+      background: #0284c7;
+      color: #fff;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .btn:hover {
+      background: #0369a1;
+      transform: scale(1.02);
+    }
+    .btn-secondary {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+    }
+    .btn-secondary:hover {
+      background: #334155;
+    }
+    .progress-bar-container {
+      flex: 1;
+      height: 8px;
+      background: rgba(255,255,255,0.15);
+      border-radius: 4px;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #38bdf8, #00f2fe);
+    }
+    .time-display {
+      font-size: 13px;
+      color: #94a3b8;
+      font-weight: 600;
+      min-width: 65px;
+      text-align: right;
+    }
+
+    /* Voice settings panel */
+    .audio-settings {
+      width: 100%;
+      max-width: 960px;
+      margin-top: 16px;
+      background: #101726;
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px;
+      justify-content: space-between;
+    }
+    .setting-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+    select, input[type="range"] {
+      background: #1e293b;
+      color: #fff;
+      border: 1px solid #334155;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    select {
+      max-width: 250px;
+    }
+
+    /* Analysis Summary */
+    .analysis-panel {
+      width: 100%;
+      max-width: 960px;
+      margin-top: 20px;
+      background: #0f172a;
+      border-radius: 14px;
+      padding: 22px;
+      border: 1px solid #1e293b;
+    }
+    .analysis-panel h2 {
+      font-size: 18px;
+      color: #38bdf8;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: #1e293b;
+      padding: 14px 16px;
+      border-radius: 10px;
+      border-left: 4px solid #0284c7;
+    }
+    .card h3 {
+      font-size: 14px;
+      color: #f1f5f9;
+      margin-bottom: 6px;
+      font-weight: 700;
+    }
+    .card p {
+      font-size: 13px;
+      color: #94a3b8;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="badge">MUHIM TOPSHIRIQ • 5 KISHILIK OILA</div>
+    <h1>Oilada Davlat Ramzlariga Oid Video Kontent Tahlili</h1>
+    <div class="subtitle-meta">Tarkib: Dada, Oyi, Katta o‘g‘il (Men), Singil, Uka</div>
+  </header>
+
+  <div class="video-container" id="videoBox">
+    <div class="step-pill" id="stepPill">1 / 5-qadam</div>
+
+    <!-- 5 ta sahna suratlari -->
+    <div class="slide-layer active" id="slide0">
+      <img src="images/scene1.jpg" class="slide-img" alt="1-sahna">
+    </div>
+    <div class="slide-layer" id="slide1">
+      <img src="images/scene2.jpg" class="slide-img" alt="2-sahna">
+    </div>
+    <div class="slide-layer" id="slide2">
+      <img src="images/scene3.jpg" class="slide-img" alt="3-sahna">
+    </div>
+    <div class="slide-layer" id="slide3">
+      <img src="images/scene4.jpg" class="slide-img" alt="4-sahna">
+    </div>
+    <div class="slide-layer" id="slide4">
+      <img src="images/scene5.jpg" class="slide-img" alt="5-sahna">
+    </div>
+
+    <!-- Subtitrlar va sarlavhalar -->
+    <div class="video-overlay">
+      <div class="scene-title" id="sceneTitle">1. Oila davrasida video ko‘rish</div>
+      <div class="subtitles" id="subtitles">
+        "Biz besh kishimiz: dadam, oyim, men, singlim va ukam. Bugun davlat ramzlariga oid videoni birga ko‘rib, tahlil qildik."
+      </div>
+    </div>
+
+    <!-- Boshqaruv tugmalari -->
+    <div class="controls-bar">
+      <button class="btn" id="playBtn" onclick="togglePlay()">▶ Boshlash</button>
+      <button class="btn btn-secondary" onclick="prevSlide()">⏮ Oldingi</button>
+      <button class="btn btn-secondary" onclick="nextSlide()">Keyingi ⏭</button>
+      
+      <div class="progress-bar-container" onclick="seekVideo(event)">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+      <div class="time-display" id="timeDisplay">00:00 / 00:30</div>
+    </div>
+  </div>
+
+  <!-- Ovoz sozlamalari -->
+  <div class="audio-settings">
+    <div class="setting-group">
+      <label>🎙 Diktor ovozi:</label>
+      <select id="voiceSelect" onchange="changeVoice()"></select>
+    </div>
+    <div class="setting-group">
+      <label>⚡ Tezlik:</label>
+      <input type="range" id="rateRange" min="0.8" max="1.2" step="0.05" value="0.95" onchange="updateRate()">
+      <span id="rateLabel" style="font-weight:bold; color:#38bdf8">0.95x</span>
+    </div>
+    <button class="btn btn-secondary" onclick="testVoice()" style="padding:6px 12px; font-size:12px;">🔊 Ovozni tekshirish</button>
+  </div>
+
+  <!-- Londa Tahlil natijalari -->
+  <div class="analysis-panel">
+    <h2>📋 Video Kontent Tahlilining Londa Xulosalari</h2>
+    <div class="grid">
+      <div class="card">
+        <h3>1. Asosiy Maqsad</h3>
+        <p>Oilada davlat ramzlari (Bayroq, Madhiya, Gerb) mavzusidagi videolarni ko‘rish yosh avlodda Vatanga bo‘lgan g‘urur va muhabbatni uyg‘otadi.</p>
+      </div>
+      <div class="card">
+        <h3>2. Amaliy Natija</h3>
+        <p>Har bir a’zo o‘z vazifasini bildi: kattalar ibrat ko‘rsatdi, kichiklar ramzlarni chizib o‘rgandi, men esa tahliliy xulosalarni tayyorladim.</p>
+      </div>
+      <div class="card">
+        <h3>3. Bosh Xulosa</h3>
+        <p>Vatanparvarlik balandparvoz so‘zlarda emas, oiladagi kundalik amaliy ehtirom va birlikda namoyon bo‘ladi.</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Londa va aniq gaplar
+    const scenes = [
+      {
+        pill: "1 / 5-qadam",
+        title: "1. Oila davrasida video ko‘rish",
+        text: "Biz besh kishimiz: dadam, oyim, men, singlim va ukam. Bugun davlat ramzlariga oid videoni birga ko‘rib, tahlil qildik.",
+        duration: 6
+      },
+      {
+        pill: "2 / 5-qadam",
+        title: "2. Bayrog‘imiz — faxrimiz",
+        text: "Dadam bilan ukam bayrog‘imizni joyiga o‘rnatdi, singlim esa uning ranglarini chizib o‘rgandi. Har bir rangda tinchlik va g‘urur bor.",
+        duration: 6
+      },
+      {
+        pill: "3 / 5-qadam",
+        title: "3. Madhiyamiz — ehtiromimiz",
+        text: "Madhiya yangraganda beshalamiz ham qo‘limizni ko‘ksimizga qo‘yamiz. Bu bizning oilaviy burchimiz va qadriyatimiz.",
+        duration: 6
+      },
+      {
+        pill: "4 / 5-qadam",
+        title: "4. Katta farzand sifatida tahlilim",
+        text: "Men noutbukda natijalarni jamladim: to‘g‘ri video kontent yoshlar tarbiyasida eng ta’sirchan kuchdir.",
+        duration: 6
+      },
+      {
+        pill: "5 / 5-qadam",
+        title: "5. Bosh xulosa",
+        text: "Xulosa shuki, davlat ramzlariga hurmat oiladan boshlanadi. Bizning ahil oilamiz vatanimiz ramzlarini doimo baland tutadi!",
+        duration: 6
+      }
+    ];
+
+    let currentIdx = 0;
+    let isPlaying = false;
+    let timer = null;
+    let elapsedInScene = 0;
+    let speechRate = 0.95;
+    let selectedVoice = null;
+    let synth = window.speechSynthesis;
+    let voices = [];
+
+    const totalDuration = scenes.reduce((acc, s) => acc + s.duration, 0);
+
+    function populateVoices() {
+      if (!synth) return;
+      voices = synth.getVoices();
+      const select = document.getElementById('voiceSelect');
+      select.innerHTML = '';
+
+      // Prefer Uzbek, Turkish (very close phonetics), or default system voices
+      let preferredIdx = 0;
+      voices.forEach((v, i) => {
+        const opt = document.createElement('option');
+        opt.value = i;
+        opt.textContent = `${v.name} (${v.lang})`;
+        if (v.lang.startsWith('uz') || v.lang.startsWith('tr') || v.lang.startsWith('ru') || v.default) {
+          if (!selectedVoice && (v.lang.startsWith('uz') || v.lang.startsWith('tr'))) {
+            preferredIdx = i;
+          }
+        }
+        select.appendChild(opt);
+      });
+
+      if (voices.length > 0) {
+        select.selectedIndex = preferredIdx;
+        selectedVoice = voices[preferredIdx];
+      }
+    }
+
+    if (speechSynthesis.onvoiceschanged !== undefined) {
+      speechSynthesis.onvoiceschanged = populateVoices;
+    }
+    populateVoices();
+
+    function changeVoice() {
+      const idx = document.getElementById('voiceSelect').value;
+      selectedVoice = voices[idx];
+      if (isPlaying) {
+        speakText(scenes[currentIdx].text);
+      }
+    }
+
+    function updateRate() {
+      speechRate = parseFloat(document.getElementById('rateRange').value);
+      document.getElementById('rateLabel').innerText = speechRate.toFixed(2) + 'x';
+    }
+
+    function testVoice() {
+      speakText("Salom! Oilada davlat ramzlari tahlili loyihasi tayyor.");
+    }
+
+    function speakText(text) {
+      if (!synth) return;
+      synth.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      if (selectedVoice) {
+        utter.voice = selectedVoice;
+      }
+      utter.rate = speechRate;
+      utter.pitch = 1.0;
+      synth.speak(utter);
+    }
+
+    function showSlide(index) {
+      scenes.forEach((_, i) => {
+        const el = document.getElementById('slide' + i);
+        if (el) el.classList.remove('active');
+      });
+      const activeEl = document.getElementById('slide' + index);
+      if (activeEl) activeEl.classList.add('active');
+
+      document.getElementById('stepPill').innerText = scenes[index].pill;
+      document.getElementById('sceneTitle').innerText = scenes[index].title;
+      document.getElementById('subtitles').innerText = `"${scenes[index].text}"`;
+
+      if (isPlaying) {
+        speakText(scenes[index].text);
+      }
+    }
+
+    function togglePlay() {
+      isPlaying = !isPlaying;
+      const playBtn = document.getElementById('playBtn');
+      if (isPlaying) {
+        playBtn.innerText = "⏸ To'xtatish";
+        speakText(scenes[currentIdx].text);
+        startLoop();
+      } else {
+        playBtn.innerText = "▶ Boshlash";
+        if (synth) synth.cancel();
+        clearInterval(timer);
+      }
+    }
+
+    function startLoop() {
+      clearInterval(timer);
+      timer = setInterval(() => {
+        elapsedInScene += 0.1;
+        if (elapsedInScene >= scenes[currentIdx].duration) {
+          elapsedInScene = 0;
+          currentIdx++;
+          if (currentIdx >= scenes.length) {
+            currentIdx = 0;
+          }
+          showSlide(currentIdx);
+        }
+        updateProgress();
+      }, 100);
+    }
+
+    function updateProgress() {
+      let passedTime = 0;
+      for (let i = 0; i < currentIdx; i++) {
+        passedTime += scenes[i].duration;
+      }
+      passedTime += elapsedInScene;
+
+      const percent = (passedTime / totalDuration) * 100;
+      document.getElementById('progressFill').style.width = percent + '%';
+
+      const curSec = Math.floor(passedTime);
+      document.getElementById('timeDisplay').innerText = 
+        `00:${curSec < 10 ? '0' + curSec : curSec} / 00:${totalDuration}`;
+    }
+
+    function nextSlide() {
+      elapsedInScene = 0;
+      currentIdx = (currentIdx + 1) % scenes.length;
+      showSlide(currentIdx);
+      updateProgress();
+    }
+
+    function prevSlide() {
+      elapsedInScene = 0;
+      currentIdx = (currentIdx - 1 + scenes.length) % scenes.length;
+      showSlide(currentIdx);
+      updateProgress();
+    }
+
+    function seekVideo(e) {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const clickRatio = (e.clientX - rect.left) / rect.width;
+      let targetTime = clickRatio * totalDuration;
+      
+      let accumulated = 0;
+      for (let i = 0; i < scenes.length; i++) {
+        if (targetTime <= accumulated + scenes[i].duration) {
+          currentIdx = i;
+          elapsedInScene = targetTime - accumulated;
+          break;
+        }
+        accumulated += scenes[i].duration;
+      }
+      showSlide(currentIdx);
+      updateProgress();
+    }
+
+    // Initialize first slide
+    showSlide(0);
+    updateProgress();
+  </script>
+</body>
+</html>

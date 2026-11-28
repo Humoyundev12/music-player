@@ -1,14 +1,14 @@
-// Native IndexedDB yordamida audio fayllar va rasmlarni brauzerda to'liq saqlash
-// Bu orqali foydalanuvchi kompyuterdan yuklagan MP3 fayllari sahifa yangilansa ham o'chib ketmaydi
+// IndexedDB va DataURL yordamida audio va cover fayllarini brauzerda to'liq saqlash
+// Kompyuterda ham, telefonda ham fayllar sahifa yangilansa yoki browser yopilsa ham yo'qolmaydi
 
-const DB_NAME = 'soundwave_media_db';
+const DB_NAME = 'hb_music_media_db_v5';
 const DB_VERSION = 1;
-const STORE_NAME = 'media_files';
+const STORE_NAME = 'media_store';
 
 const openDB = () => {
   return new Promise((resolve, reject) => {
-    if (!window.indexedDB) {
-      reject(new Error("IndexedDB qo'llab-quvvatlanmaydi"));
+    if (typeof window === 'undefined' || !window.indexedDB) {
+      reject(new Error("IndexedDB mavjud emas"));
       return;
     }
     const request = window.indexedDB.open(DB_NAME, DB_VERSION);
@@ -25,25 +25,25 @@ const openDB = () => {
   });
 };
 
-// Fayl saqlash (Blob yoki File)
-export const saveMediaToDB = async (key, blobOrFile) => {
+// Faylni IndexedDB ga saqlash
+export const saveMediaToDB = async (key, fileOrBlob) => {
   try {
     const db = await openDB();
     return new Promise((resolve, reject) => {
       const transaction = db.transaction(STORE_NAME, 'readwrite');
       const store = transaction.objectStore(STORE_NAME);
-      const request = store.put(blobOrFile, key);
+      const request = store.put(fileOrBlob, key);
 
       request.onsuccess = () => resolve(true);
       request.onerror = () => reject(request.error);
     });
   } catch (err) {
-    console.warn("IndexedDB ga saqlashda xato:", err);
+    console.warn("IndexedDB ga saqlashda ogohlantirish:", err);
     return false;
   }
 };
 
-// Faylni olish
+// Faylni IndexedDB dan olish
 export const getMediaFromDB = async (key) => {
   try {
     const db = await openDB();
@@ -56,12 +56,12 @@ export const getMediaFromDB = async (key) => {
       request.onerror = () => reject(request.error);
     });
   } catch (err) {
-    console.warn("IndexedDB dan olishda xato:", err);
+    console.warn("IndexedDB dan olishda ogohlantirish:", err);
     return null;
   }
 };
 
-// Faylni o'chirish
+// Faylni IndexedDB dan o'chirish
 export const deleteMediaFromDB = async (key) => {
   try {
     const db = await openDB();
@@ -74,7 +74,17 @@ export const deleteMediaFromDB = async (key) => {
       request.onerror = () => reject(request.error);
     });
   } catch (err) {
-    console.warn("IndexedDB dan o'chirishda xato:", err);
+    console.warn("IndexedDB dan o'chirishda ogohlantirish:", err);
     return false;
   }
+};
+
+// Blob yoki File ni DataURL (Base64) ga o'girish yordamchisi
+export const readFileAsDataURL = (file) => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error("Faylni o'qishda xatolik"));
+    reader.readAsDataURL(file);
+  });
 };

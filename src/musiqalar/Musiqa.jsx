@@ -138,8 +138,12 @@ const Musiqa = () => {
   const likedSongsList = songs.filter((s) => s.liked);
 
   return (
-    <div className="min-h-screen bg-[#080c14] text-slate-100 flex flex-col selection:bg-amber-500/30">
+    <div className="min-h-screen bg-[#080c14] text-slate-100 flex flex-col selection:bg-amber-500/30 relative overflow-x-hidden">
       
+      {/* Ambient Aurora Orbs (Spotify / Apple Music kabi hashamatli fon nurlari) */}
+      <div className="fixed top-0 left-1/4 w-[550px] h-[300px] bg-amber-500/10 rounded-full blur-[140px] pointer-events-none animate-aurora" />
+      <div className="fixed bottom-1/3 right-10 w-[450px] h-[350px] bg-orange-600/10 rounded-full blur-[150px] pointer-events-none animate-aurora" style={{ animationDelay: '4s' }} />
+
       {/* Offline xabarnoma */}
       <OfflineLoader />
 
