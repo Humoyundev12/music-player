@@ -231,6 +231,15 @@ const AddSongModal = ({ isOpen, onClose, onAddSong }) => {
     }
   };
 
+  // Base64 ga o'girish yordamchi funksiya
+  const fileToBase64 = (file) =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!title.trim() || !artist.trim()) {
@@ -272,12 +281,45 @@ const AddSongModal = ({ isOpen, onClose, onAddSong }) => {
       let finalAudio = audioUrl.trim();
       let finalCover = coverUrl.trim();
 
+      // ✅ Audio fayl bo'lsa: avval serverga yuklash, keyin URL olish
       if ((audioSourceType === 'file' || audioSourceType === 'record') && audioFile) {
-        finalAudio = audioFilePreview || URL.createObjectURL(audioFile);
+        try {
+          const audioBase64 = await fileToBase64(audioFile);
+          const uploadRes = await fetch('/api/upload', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: audioFile.name, data: audioBase64, type: 'audio' }),
+          });
+          if (uploadRes.ok) {
+            const { url } = await uploadRes.json();
+            finalAudio = url; // "/uploads/audio_xxx.mp3" — server URL
+          } else {
+            // Fallback: blob URL (faqat shu qurilmada ishlaydi)
+            finalAudio = audioFilePreview || URL.createObjectURL(audioFile);
+          }
+        } catch {
+          finalAudio = audioFilePreview || URL.createObjectURL(audioFile);
+        }
       }
 
+      // ✅ Cover rasm fayli bo'lsa: avval serverga yuklash
       if (coverSourceType === 'file' && coverFile) {
-        finalCover = coverFilePreview || URL.createObjectURL(coverFile);
+        try {
+          const coverBase64 = await fileToBase64(coverFile);
+          const uploadRes = await fetch('/api/upload', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: coverFile.name, data: coverBase64, type: 'image' }),
+          });
+          if (uploadRes.ok) {
+            const { url } = await uploadRes.json();
+            finalCover = url; // "/uploads/cover_xxx.jpg"
+          } else {
+            finalCover = coverFilePreview || DEFAULT_COVERS[0];
+          }
+        } catch {
+          finalCover = coverFilePreview || DEFAULT_COVERS[0];
+        }
       }
 
       await onAddSong({
@@ -290,8 +332,8 @@ const AddSongModal = ({ isOpen, onClose, onAddSong }) => {
         summary: summary.trim(),
         audio_url: finalAudio,
         cover_url: finalCover || DEFAULT_COVERS[0],
-        audioFile: (audioSourceType === 'file' || audioSourceType === 'record') ? audioFile : null,
-        coverFile: coverSourceType === 'file' ? coverFile : null,
+        audioFile: null,  // Endi fayl allaqachon serverda — yuborish shart emas
+        coverFile: null,
       });
 
       setSuccessMsg(true);

@@ -32,7 +32,17 @@ const SongRequestsSection = () => {
   const [replyingId, setReplyingId] = useState(null);
   const [adminNoteInput, setAdminNoteInput] = useState('');
 
-  const loadRequests = () => {
+  const loadRequests = async () => {
+    try {
+      const res = await fetch('/api/song-requests');
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data) && data.length > 0) {
+          setRequests(data);
+          return;
+        }
+      }
+    } catch {}
     setRequests(getSongRequests());
   };
 

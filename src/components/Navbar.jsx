@@ -48,24 +48,19 @@ const Navbar = ({
               setShowOnlyTrending(false);
             }}
           >
-            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl overflow-hidden shadow-lg shadow-amber-500/20 ring-1 ring-white/10 group-hover:scale-105 transition-all duration-300 bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center p-0.5">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl overflow-hidden shadow-lg shadow-amber-500/20 ring-1 ring-white/10 group-hover:scale-105 transition-all duration-300 bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center p-0.5">
               <img
                 src="/logo.png"
                 alt="HB Logo"
                 className="w-full h-full object-cover rounded-[14px]"
               />
             </div>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <span className="text-lg sm:text-2xl font-black tracking-tight text-white group-hover:text-amber-400 transition-colors">
-                  HB Music
-                </span>
-                <span className="px-1.5 py-0.2 text-[9px] font-black rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 uppercase tracking-widest">
-                  Pro
-                </span>
-              </div>
-              <span className="block text-[11px] font-medium text-slate-400 -mt-0.5">
-                {totalSongs} ta musiqa
+            <div className="flex items-center gap-1.5">
+              <span className="text-lg sm:text-2xl font-black tracking-tight text-white group-hover:text-amber-400 transition-colors">
+                HB Music
+              </span>
+              <span className="px-1.5 py-0.2 text-[9px] font-black rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 uppercase tracking-widest">
+                Pro
               </span>
             </div>
           </div>
@@ -150,21 +145,19 @@ const Navbar = ({
             {/* Qo'llanma / Yordam tugmasi */}
             <button
               onClick={onOpenGuide}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition-all border border-slate-700"
+              className="p-2 sm:px-2.5 sm:py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition-all border border-slate-700"
               title="Qo'llanma va Yordam"
             >
-              <FaBookOpen className="text-amber-500 text-xs" />
-              <span className="hidden sm:inline">Yordam</span>
+              <FaBookOpen className="text-amber-400 text-sm" />
             </button>
 
-            {/* Fikr / Taklif bildirish (Oddiy foydalanuvchilar uchun) */}
+            {/* Fikr / Taklif bildirish */}
             <button
               onClick={onOpenFeedback}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition-all"
+              className="p-2 sm:px-2.5 sm:py-2 rounded-xl text-xs font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition-all"
               title="Fikr bildirish va qo'shiq taklif qilish"
             >
-              <FaCommentDots className="text-amber-400 text-xs" />
-              <span className="hidden sm:inline">Fikrlar</span>
+              <FaCommentDots className="text-amber-400 text-sm" />
             </button>
 
             {/* Sevimlilar (Saved/Liked) */}
@@ -173,15 +166,14 @@ const Navbar = ({
                 setShowOnlyLiked(!showOnlyLiked);
                 if (showOnlyTrending) setShowOnlyTrending(false);
               }}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all border ${
+              className={`flex items-center gap-1.5 p-2 sm:px-2.5 sm:py-2 rounded-xl text-xs font-semibold transition-all border ${
                 showOnlyLiked
                   ? 'bg-rose-500 text-white border-rose-500 shadow-md shadow-rose-500/25'
                   : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
               }`}
               title="Yoqtirilgan musiqalar"
             >
-              <FaHeart className={showOnlyLiked ? 'text-white' : 'text-rose-500 text-xs'} />
-              <span className="hidden sm:inline">Sevimlilar</span>
+              <FaHeart className={showOnlyLiked ? 'text-white text-xs' : 'text-rose-500 text-xs'} />
               {likedCount > 0 && (
                 <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
                   showOnlyLiked ? 'bg-white/20 text-white' : 'bg-rose-950/80 text-rose-300'
@@ -191,33 +183,30 @@ const Navbar = ({
               )}
             </button>
 
-            {/* Admin Boshqaruv tugmasi (FAQAT ADMIN UCHUN - foydalanuvchiga ko'rinmasin!) */}
+            {/* Admin Boshqaruv tugmasi (FAQAT ADMIN UCHUN) */}
             {isAdmin && (
               <button
                 onClick={onOpenAdminPanel}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-amber-500 text-slate-950 hover:bg-amber-400 transition-all shadow-md shadow-amber-500/20"
+                className="flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-bold bg-amber-500 text-slate-950 hover:bg-amber-400 transition-all shadow-md shadow-amber-500/20"
                 title="Admin Boshqaruv Paneli"
               >
                 <FaShieldAlt className="text-xs" />
-                <span className="hidden md:inline">Admin</span>
+                <span className="text-[11px] font-black">Admin</span>
               </button>
             )}
 
-            {/* Profil avatar & menu */}
+            {/* Profil avatar */}
             {isLoggedIn && (
               <button
                 onClick={onOpenProfile}
-                className="flex items-center gap-1.5 p-1 sm:px-2 sm:py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 transition-all text-xs shrink-0"
-                title="Profilni ochish"
+                className="p-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 transition-all shrink-0"
+                title={currentUser?.name || "Profil"}
               >
                 <img
                   src={currentUser?.avatar}
                   alt={currentUser?.name}
                   className="w-7 h-7 rounded-lg object-cover ring-1 ring-amber-500/40 shrink-0"
                 />
-                <span className="hidden lg:inline font-bold text-slate-200 truncate max-w-[90px]">
-                  {currentUser?.name}
-                </span>
               </button>
             )}
 

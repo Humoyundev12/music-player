@@ -15,7 +15,7 @@ const GenreFilter = ({
 
   const langFilters = [
     { id: 'All', label: 'Barcha tillar' },
-    { id: 'hasTranslation', label: 'Tarjimasi bor (Ruscha/Xorij)' },
+    { id: 'hasTranslation', label: 'Tarjimasi bor' },
     { id: 'ru', label: 'Ruscha' },
     { id: 'en', label: 'Inglizcha' },
     { id: 'uz', label: "O'zbekcha" },

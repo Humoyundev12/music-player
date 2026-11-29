@@ -196,31 +196,21 @@ const Musiqa = () => {
         )}
 
         {/* Sarlavha va Janr filtrlari */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <h1 className="text-xl sm:text-3xl font-black tracking-tight text-white">
-                {showOnlyTrending ? (
-                  <span className="flex items-center gap-2 bg-gradient-to-r from-orange-400 to-amber-500 bg-clip-text text-transparent">
-                    <FaFire className="text-orange-500" /> Trenddagi qo'shiqlar
-                  </span>
-                ) : showOnlyLiked ? (
-                  <span className="flex items-center gap-2 text-rose-500">
-                    <FaHeart /> Sevimli musiqalar
-                  </span>
-                ) : (
-                  <span>Musiqalar to'plami</span>
-                )}
-              </h1>
-            </div>
-
-            <p className="text-xs sm:text-sm text-slate-400">
-              {showOnlyTrending
-                ? `Eng ko'p tinglangan va yuqori o'rinlardagi trend xitlar`
-                : showOnlyLiked
-                ? `${likedCount} ta saqlangan va sevimli qo'shiqlaringiz`
-                : "Eng sara 50 ta trek, yuqori sifatli audio va o'zbekcha ma'no tarjimalari bilan"}
-            </p>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-5">
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
+              {showOnlyTrending ? (
+                <span className="flex items-center gap-2 bg-gradient-to-r from-orange-400 to-amber-500 bg-clip-text text-transparent">
+                  <FaFire className="text-orange-500" /> Trenddagi qo'shiqlar
+                </span>
+              ) : showOnlyLiked ? (
+                <span className="flex items-center gap-2 text-rose-500">
+                  <FaHeart /> Sevimli musiqalar
+                </span>
+              ) : (
+                <span>Musiqalar to'plami</span>
+              )}
+            </h1>
           </div>
 
           {/* Janrlar va Tillar filtri */}

@@ -5,10 +5,11 @@ import {
   saveMediaToDB,
   getMediaFromDB,
   deleteMediaFromDB,
+  readFileAsDataURL,
 } from '../services/audioStorage';
 
-const SONGS_LIBRARY_KEY = 'hb_music_songs_v6';
-const LIKED_STORAGE_KEY = 'hb_music_liked_ids_v6';
+const SONGS_LIBRARY_KEY = 'hb_music_songs_v7';
+const LIKED_STORAGE_KEY = 'hb_music_liked_ids_v7';
 
 export const useSongs = () => {
   const [genres, setGenres] = useState([
@@ -24,16 +25,16 @@ export const useSongs = () => {
     'Klassik',
   ]);
 
-  // Qo'shiqlar ro'yxati (Boshlang'ich bo'sh holatda, Admin o'zi yuklaydi)
+  // Qo'shiqlar ro'yxati (Kompyuter va telefon o'rtasida umumiy server orqali sinxronlashadi)
   const [songsList, setSongsList] = useState(() => {
     try {
       const saved = localStorage.getItem(SONGS_LIBRARY_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
       }
     } catch (e) {
-      console.warn("Musiqalarni o'qishda xatolik:", e);
+      console.warn("Lokal musiqalarni o'qishda xatolik:", e);
     }
     return INITIAL_SONGS_COLLECTION; // []
   });
@@ -57,77 +58,56 @@ export const useSongs = () => {
   const [showOnlyTrending, setShowOnlyTrending] = useState(false);
   const [selectedLanguage, setSelectedLanguage] = useState('All');
 
-  // Kompyuter va telefonda sahifa yangilanganda IndexedDB dan audio bloblarini qayta tiklash
-  useEffect(() => {
-    let isSubscribed = true;
-
-    const restoreLocalMedia = async () => {
-      let hasUpdates = false;
-      const restored = await Promise.all(
-        songsList.map(async (song) => {
-          let updatedAudioUrl = song.audio_url;
-          let updatedCoverUrl = song.cover_url;
-
-          // Agar lokal yuklangan audio bo'lsa va IndexedDB da saqlangan bo'lsa
-          if (song.hasLocalAudio) {
-            try {
-              const audioBlob = await getMediaFromDB(`audio_${song.id}`);
-              if (audioBlob) {
-                updatedAudioUrl = URL.createObjectURL(audioBlob);
-                hasUpdates = true;
-              }
-            } catch (e) {
-              console.warn("Audio blobi tiklanmadi:", e);
+  // Server (kompyuter) bilan telefon o'rtasida musiqalarni sinxronlashtirish
+  const syncWithServer = useCallback(async () => {
+    try {
+      const res = await fetch('/api/songs', { cache: 'no-store' });
+      if (res.ok) {
+        const serverSongs = await res.json();
+        if (Array.isArray(serverSongs)) {
+          setSongsList((prev) => {
+            // Agar serverdagi ro'yxat farq qilsa yangilash
+            const prevStr = prev.map((s) => s.id + (s.audio_url || '')).join('|');
+            const newStr = serverSongs.map((s) => s.id + (s.audio_url || '')).join('|');
+            if (prevStr !== newStr || prev.length !== serverSongs.length) {
+              try {
+                localStorage.setItem(SONGS_LIBRARY_KEY, JSON.stringify(serverSongs));
+              } catch {}
+              return serverSongs;
             }
-          }
-
-          // Agar lokal yuklangan cover rasm bo'lsa
-          if (song.hasLocalCover) {
-            try {
-              const coverBlob = await getMediaFromDB(`cover_${song.id}`);
-              if (coverBlob) {
-                updatedCoverUrl = URL.createObjectURL(coverBlob);
-                hasUpdates = true;
-              }
-            } catch (e) {
-              console.warn("Cover blobi tiklanmadi:", e);
-            }
-          }
-
-          return {
-            ...song,
-            audio_url: updatedAudioUrl,
-            cover_url: updatedCoverUrl,
-          };
-        })
-      );
-
-      if (isSubscribed && hasUpdates) {
-        setSongsList(restored);
+            return prev;
+          });
+        }
       }
-    };
-
-    if (songsList.some((s) => s.hasLocalAudio || s.hasLocalCover)) {
-      restoreLocalMedia();
+    } catch (err) {
+      // Offline yoki tarmoq xatosi bo'lsa lokal holat qoladi
     }
+  }, []);
+
+  // Sahifa yuklanganda va davriy (har 3 soniyada) serverdan yangi qo'shiqlarni olish
+  useEffect(() => {
+    syncWithServer();
+
+    const interval = setInterval(() => {
+      syncWithServer();
+    }, 3500);
+
+    const handleFocus = () => syncWithServer();
+    window.addEventListener('focus', handleFocus);
+    window.addEventListener('hb_songs_library_updated', syncWithServer);
 
     return () => {
-      isSubscribed = false;
+      clearInterval(interval);
+      window.removeEventListener('focus', handleFocus);
+      window.removeEventListener('hb_songs_library_updated', syncWithServer);
     };
-  }, []); // Sahifa ochilganda 1 marta IndexedDB dan tiklaydi
+  }, [syncWithServer]);
 
-  // LocalStorage ga sinxronizatsiya qilish (Kompyuter va telefonda o'chmasligi uchun)
+  // LocalStorage ga sinxronizatsiya
   const persistSongs = useCallback((updatedList) => {
     setSongsList(updatedList);
     try {
-      // IndexedDB blob URL lar session uchun; serializable xotiraga saqlash
-      const cleanList = updatedList.map((s) => ({
-        ...s,
-        // Blob URL lar sahifa yangilanganda tiklanadi, agar data: yoki http bo'lsa saqlanadi
-        audio_url: s.hasLocalAudio && s.audio_url?.startsWith('blob:') ? '' : s.audio_url,
-        cover_url: s.hasLocalCover && s.cover_url?.startsWith('blob:') ? '' : s.cover_url,
-      }));
-      localStorage.setItem(SONGS_LIBRARY_KEY, JSON.stringify(cleanList));
+      localStorage.setItem(SONGS_LIBRARY_KEY, JSON.stringify(updatedList));
       window.dispatchEvent(new Event('hb_songs_library_updated'));
     } catch (e) {
       console.error("Musiqalarni saqlashda xato:", e);
@@ -140,29 +120,6 @@ export const useSongs = () => {
       localStorage.setItem(LIKED_STORAGE_KEY, JSON.stringify(likedIds));
     } catch (e) {}
   }, [likedIds]);
-
-  // Jonli hodisalarni tinglash (Boshqa oynalar/tablar bilan sinxron)
-  useEffect(() => {
-    const handleSync = () => {
-      try {
-        const saved = localStorage.getItem(SONGS_LIBRARY_KEY);
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed)) {
-            setSongsList((prev) => {
-              // Mavjud blob URL larni saqlab qolgan holda yangilash
-              return parsed.map((s) => {
-                const match = prev.find((p) => p.id === s.id);
-                return match && match.audio_url ? match : s;
-              });
-            });
-          }
-        }
-      } catch (e) {}
-    };
-    window.addEventListener('hb_songs_library_updated', handleSync);
-    return () => window.removeEventListener('hb_songs_library_updated', handleSync);
-  }, []);
 
   // Janrlar ro'yxatini dinamik yangilash
   useEffect(() => {
@@ -212,38 +169,37 @@ export const useSongs = () => {
     [likedIds, songsList, persistSongs]
   );
 
-  // Yangi musiqa qo'shish (Kompyuter va mobil telefonda 100% to'liq saqlanadi)
+  // Yangi musiqa qo'shish (Kompyuterdan yuklansa server orqali telefonda ham ko'rinadi)
   const addSong = useCallback(
     async (newSongData) => {
       const songId = `song_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+      // ✅ AddSongModal allaqachon /api/upload orqali yuklagan — to'g'ridan URL ishlatiladi
       let finalAudioUrl = newSongData.audio_url || '';
       let finalCoverUrl = newSongData.cover_url || DEFAULT_COVERS[0];
-      let hasLocalAudio = false;
-      let hasLocalCover = false;
 
-      // 1. Agar kompyuter yoki telefondan audio fayl yuklangan bo'lsa
+      // Agar hali ham fayl kelsa (fallback): base64 ga o'girish
       if (newSongData.audioFile) {
         try {
           await saveMediaToDB(`audio_${songId}`, newSongData.audioFile);
-          finalAudioUrl = URL.createObjectURL(newSongData.audioFile);
-          hasLocalAudio = true;
+          const base64Audio = await readFileAsDataURL(newSongData.audioFile);
+          finalAudioUrl = base64Audio;
         } catch (e) {
-          console.warn("Audio faylni IndexedDB ga saqlashda xato:", e);
+          console.warn("Audio faylni o'qishda xato:", e);
         }
       }
 
-      // 2. Agar cover rasm fayli yuklangan bo'lsa
+      // Cover fayl fallback
       if (newSongData.coverFile) {
         try {
           await saveMediaToDB(`cover_${songId}`, newSongData.coverFile);
-          finalCoverUrl = URL.createObjectURL(newSongData.coverFile);
-          hasLocalCover = true;
+          const base64Cover = await readFileAsDataURL(newSongData.coverFile);
+          finalCoverUrl = base64Cover;
         } catch (e) {
-          console.warn("Cover rasmni IndexedDB ga saqlashda xato:", e);
+          console.warn("Cover rasmni o'qishda xato:", e);
         }
       }
 
-      const newSong = {
+      const songPayload = {
         id: songId,
         title: newSongData.title?.trim() || "Nomsiz tarona",
         artist: newSongData.artist?.trim() || "Noma'lum ijrochi",
@@ -254,27 +210,55 @@ export const useSongs = () => {
         summary: newSongData.summary?.trim() || '',
         audio_url: finalAudioUrl,
         cover_url: finalCoverUrl,
-        hasLocalAudio,
-        hasLocalCover,
         plays: 0,
         likes: 0,
         liked: false,
         created_at: new Date().toISOString(),
       };
 
-      const updated = [newSong, ...songsList];
+      // Serverga (kompyuter serveriga) yuborish
+      try {
+        const response = await fetch('/api/songs', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(songPayload),
+        });
+
+        if (response.ok) {
+          const resData = await response.json();
+          if (resData.success && resData.song) {
+            const serverSavedSong = resData.song;
+            const updated = [serverSavedSong, ...songsList.filter((s) => s.id !== songId)];
+            persistSongs(updated);
+            return serverSavedSong;
+          }
+        }
+      } catch (err) {
+        console.warn("Serverga saqlashda xato, lokal saqlanmoqda:", err);
+      }
+
+      // Agar server ulanmasa, lokal saqlash
+      const updated = [songPayload, ...songsList];
       persistSongs(updated);
-      return newSong;
+      return songPayload;
     },
     [songsList, persistSongs]
   );
 
-  // Qo'shiqni o'chirish (Admin kompyuterdan yoki telefondan o'chirganda to'liq o'chadi)
+  // Qo'shiqni o'chirish (Serverdan va barcha qurilmalardan to'liq o'chadi)
   const deleteSong = useCallback(
     async (songId) => {
       const idStr = String(songId);
       const updated = songsList.filter((s) => String(s.id) !== idStr);
       persistSongs(updated);
+
+      try {
+        await fetch('/api/songs', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: idStr }),
+        });
+      } catch (e) {}
 
       // IndexedDB dan ham o'chirish
       await deleteMediaFromDB(`audio_${idStr}`);
@@ -309,25 +293,32 @@ export const useSongs = () => {
     // Til filtri
     if (selectedLanguage !== 'All') {
       if (selectedLanguage === 'hasTranslation') {
-        list = list.filter((s) => s.hasTranslation);
+        list = list.filter((s) => s.hasTranslation || (s.language && s.language !== 'uz'));
       } else {
         list = list.filter((s) => s.language === selectedLanguage);
       }
     }
 
-    // Sevimlilar filtri
+    // Sevimlilar
     if (showOnlyLiked) {
       list = list.filter((s) => s.liked);
     }
 
-    // Trenddagilar filtri
+    // Trenddagi
     if (showOnlyTrending) {
-      list = list.filter((s) => s.isTrending || Number(s.plays) >= 900 || Number(s.likes) >= 10);
-      list.sort((a, b) => (Number(b.plays) || 0) - (Number(a.plays) || 0));
+      list = list.filter((s) => s.isTrending || Number(s.plays) >= 900);
     }
 
     return list;
-  }, [songsList, likedIds, searchQuery, selectedGenre, selectedLanguage, showOnlyLiked, showOnlyTrending]);
+  }, [
+    songsList,
+    likedIds,
+    searchQuery,
+    selectedGenre,
+    selectedLanguage,
+    showOnlyLiked,
+    showOnlyTrending,
+  ]);
 
   return {
     songs: songsList,
@@ -349,7 +340,7 @@ export const useSongs = () => {
     toggleLike,
     addSong,
     deleteSong,
-    reloadSongs: () => {},
+    reloadSongs: syncWithServer,
   };
 };
 
