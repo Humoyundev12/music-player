@@ -26,7 +26,7 @@ export const DEFAULT_COVERS = [
   'https://images.unsplash.com/photo-1459749411175-04bf5292ceea?w=600&auto=format&fit=crop&q=80',
 ];
 
-// Media URL ni to'g'irlash (nisbiy /uploads/... yo'llarni API_BASE_URL bilan birlashtirish)
+// Media URL ni to'g'irlash (serverdagi /uploads/... va nisbiy yo'llar joriy hostdan olinadi)
 export const resolveMediaUrl = (url, fallbackType = 'audio', id = 0) => {
   if (!url) {
     if (fallbackType === 'cover') {
@@ -36,13 +36,27 @@ export const resolveMediaUrl = (url, fallbackType = 'audio', id = 0) => {
     return '';
   }
 
-  // Agar to'liq URL bo'lsa
-  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('blob:') || url.startsWith('data:')) {
+  // Agar to'liq URL, blob yoki base64 data bo'lsa
+  if (
+    url.startsWith('http://') ||
+    url.startsWith('https://') ||
+    url.startsWith('blob:') ||
+    url.startsWith('data:')
+  ) {
     return url;
   }
 
-  // Nisbiy yo'l bo'lsa
+  // Mahalliy serverga yuklangan fayllar (/uploads/..., /data/..., /logo.png)
   const cleanPath = url.startsWith('/') ? url : `/${url}`;
+  if (
+    cleanPath.startsWith('/uploads/') ||
+    cleanPath.startsWith('/data/') ||
+    cleanPath === '/logo.png'
+  ) {
+    return cleanPath;
+  }
+
+  // Boshqa nisbiy backend yo'li bo'lsa
   return `${API_BASE_URL}${cleanPath}`;
 };
 

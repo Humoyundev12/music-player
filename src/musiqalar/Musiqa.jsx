@@ -23,6 +23,7 @@ import usePlayer from '../hooks/usePlayer';
 import useComments from '../hooks/useComments';
 import useAuth from '../hooks/useAuth';
 import useTranslate from '../hooks/useTranslate';
+import { resolveMediaUrl } from '../services/api';
 
 import {
   FaMusic,
@@ -259,7 +260,7 @@ const Musiqa = () => {
                 >
                   <div className="relative aspect-square rounded-xl overflow-hidden mb-2 bg-slate-800">
                     <img
-                      src={ts.cover_url}
+                      src={resolveMediaUrl(ts.cover_url, 'cover', ts.id)}
                       alt={ts.title}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
@@ -438,7 +439,16 @@ const Musiqa = () => {
       <AddSongModal
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
-        onAddSong={addSong}
+        onAddSong={async (songData) => {
+          const added = await addSong(songData);
+          // Yangi qo'shilgan qo'shiq darhol barcha ro'yxatda ko'rinishi uchun filtrlarni tozalash
+          setSelectedGenre('All');
+          setSelectedLanguage('All');
+          setShowOnlyLiked(false);
+          setShowOnlyTrending(false);
+          setSearchQuery('');
+          return added;
+        }}
       />
 
       {/* Foydalanish qo'llanmasi (Eng pastida admin bilan bog'lanish bor) */}

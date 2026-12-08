@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   FaPlay,
   FaPause,
@@ -30,6 +30,10 @@ const SongCard = ({
   const { isAdmin } = useAuth();
   const { t } = useTranslate();
 
+  useEffect(() => {
+    setImageError(false);
+  }, [song.id, song.cover_url]);
+
   const fallbackIndex = Math.abs(Number(song.id) || 0) % DEFAULT_COVERS.length;
   const coverUrl = imageError
     ? DEFAULT_COVERS[fallbackIndex]
@@ -39,12 +43,13 @@ const SongCard = ({
 
   const handleDownload = async (e) => {
     e.stopPropagation();
-    if (!song.audio_url) return;
+    const resolvedAudio = resolveMediaUrl(song.audio_url, 'audio');
+    if (!resolvedAudio) return;
 
     // Agar Data URL bo'lsa
-    if (song.audio_url.startsWith('data:')) {
+    if (resolvedAudio.startsWith('data:')) {
       const link = document.createElement('a');
-      link.href = song.audio_url;
+      link.href = resolvedAudio;
       link.download = `${song.title} - ${song.artist}.mp3`;
       document.body.appendChild(link);
       link.click();
@@ -52,9 +57,9 @@ const SongCard = ({
       return;
     }
 
-    // Blob yoki tashqi havola
+    // Blob yoki tashqi/mahalliy havola
     try {
-      const response = await fetch(song.audio_url);
+      const response = await fetch(resolvedAudio);
       const blob = await response.blob();
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -65,14 +70,14 @@ const SongCard = ({
       document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
     } catch {
-      window.open(song.audio_url, '_blank');
+      window.open(resolvedAudio, '_blank');
     }
   };
 
   return (
     <div
       onClick={() => onPlay(song)}
-      className={`luxury-card group relative flex items-center justify-between gap-3 p-3 sm:p-4 rounded-2xl sm:rounded-3xl transition-all duration-300 border cursor-pointer select-none overflow-hidden ${
+      className={`luxury-card group relative flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 p-3 sm:p-4 rounded-2xl sm:rounded-3xl transition-all duration-300 border cursor-pointer select-none overflow-hidden ${
         isCurrent
           ? 'bg-gradient-to-r from-amber-950/30 via-slate-900 to-amber-950/20 border-amber-500/60 shadow-xl shadow-amber-500/10 ring-1 ring-amber-500/30'
           : 'bg-slate-900/70 border-slate-800/90 hover:bg-slate-850 hover:border-slate-700/80 hover:shadow-xl hover:shadow-black/40'
@@ -83,107 +88,110 @@ const SongCard = ({
         <div className="absolute -right-10 -bottom-10 w-40 h-40 bg-amber-500/10 rounded-full blur-2xl pointer-events-none" />
       )}
 
-      {/* Chap qism: Cover rasm & Equalizer & Vinyl effekti */}
-      <div className="relative flex items-center shrink-0">
-        
-        {/* Vinyl plastinka (Ijro etilayotganda rasmdan qisman tashqariga aylanib chiqadi) */}
-        <div
-          className={`hidden sm:block absolute -right-3 w-14 h-14 rounded-full bg-slate-950 border border-slate-700 shadow-lg pointer-events-none transition-all duration-500 ${
-            isPlayingCurrent
-              ? 'opacity-90 translate-x-3 animate-vinyl'
-              : 'opacity-0 translate-x-0'
-          }`}
-          style={{
-            backgroundImage: 'radial-gradient(circle, #1e293b 20%, #020617 21%, #0f172a 40%, #020617 41%, #1e293b 60%, #020617 61%)'
-          }}
-        >
-          <div className="absolute inset-0 m-auto w-4 h-4 rounded-full bg-amber-500 border border-amber-300 shadow-inner" />
-        </div>
-
-        {/* Asosiy Cover Rasm */}
-        <div className="relative z-10 w-16 h-16 sm:w-20 sm:h-20 shrink-0 rounded-2xl overflow-hidden shadow-md ring-1 ring-white/10 bg-slate-800">
-          <img
-            src={coverUrl}
-            alt={song.title}
-            onError={() => setImageError(true)}
-            className={`w-full h-full object-cover transition-transform duration-500 ${
-              isPlayingCurrent ? 'scale-105' : 'group-hover:scale-105'
+      {/* Yuqori / Asosiy qism: Cover + Matn (Mobilda to'liq kenglikda) */}
+      <div className="flex items-center gap-3 flex-1 min-w-0">
+        {/* Chap qism: Cover rasm & Equalizer & Vinyl effekti */}
+        <div className="relative flex items-center shrink-0">
+          
+          {/* Vinyl plastinka (Ijro etilayotganda rasmdan qisman tashqariga aylanib chiqadi) */}
+          <div
+            className={`hidden sm:block absolute -right-3 w-14 h-14 rounded-full bg-slate-950 border border-slate-700 shadow-lg pointer-events-none transition-all duration-500 ${
+              isPlayingCurrent
+                ? 'opacity-90 translate-x-3 animate-vinyl'
+                : 'opacity-0 translate-x-0'
             }`}
-            loading="lazy"
-          />
+            style={{
+              backgroundImage: 'radial-gradient(circle, #1e293b 20%, #020617 21%, #0f172a 40%, #020617 41%, #1e293b 60%, #020617 61%)'
+            }}
+          >
+            <div className="absolute inset-0 m-auto w-4 h-4 rounded-full bg-amber-500 border border-amber-300 shadow-inner" />
+          </div>
 
-          {/* Equalizer animatsiyasi (5 ta fluid bar) */}
-          {isPlayingCurrent ? (
-            <div className="absolute inset-0 bg-black/65 backdrop-blur-[1.5px] flex items-end justify-center pb-3 gap-1">
-              <span className="w-1 bg-gradient-to-t from-amber-500 to-amber-300 rounded-full animate-eq-1" />
-              <span className="w-1 bg-gradient-to-t from-orange-500 to-amber-400 rounded-full animate-eq-2" />
-              <span className="w-1 bg-gradient-to-t from-amber-400 to-yellow-200 rounded-full animate-eq-3" />
-              <span className="w-1 bg-gradient-to-t from-orange-500 to-amber-400 rounded-full animate-eq-4" />
-              <span className="w-1 bg-gradient-to-t from-amber-500 to-amber-300 rounded-full animate-eq-5" />
-            </div>
-          ) : (
-            <div className="absolute inset-0 bg-black/20 group-hover:bg-black/50 transition-colors flex items-center justify-center">
-              <div className="w-8 h-8 rounded-full bg-white/95 text-slate-900 flex items-center justify-center shadow-md transform group-hover:scale-110 active:scale-95 transition-all opacity-0 group-hover:opacity-100">
-                <FaPlay className="text-[11px] ml-0.5 text-amber-600" />
+          {/* Asosiy Cover Rasm */}
+          <div className="relative z-10 w-14 h-14 sm:w-20 sm:h-20 shrink-0 rounded-2xl overflow-hidden shadow-md ring-1 ring-white/10 bg-slate-800">
+            <img
+              src={coverUrl}
+              alt={song.title}
+              onError={() => setImageError(true)}
+              className={`w-full h-full object-cover transition-transform duration-500 ${
+                isPlayingCurrent ? 'scale-105' : 'group-hover:scale-105'
+              }`}
+              loading="lazy"
+            />
+
+            {/* Equalizer animatsiyasi (5 ta fluid bar) */}
+            {isPlayingCurrent ? (
+              <div className="absolute inset-0 bg-black/65 backdrop-blur-[1.5px] flex items-end justify-center pb-3 gap-1">
+                <span className="w-1 bg-gradient-to-t from-amber-500 to-amber-300 rounded-full animate-eq-1" />
+                <span className="w-1 bg-gradient-to-t from-orange-500 to-amber-400 rounded-full animate-eq-2" />
+                <span className="w-1 bg-gradient-to-t from-amber-400 to-yellow-200 rounded-full animate-eq-3" />
+                <span className="w-1 bg-gradient-to-t from-orange-500 to-amber-400 rounded-full animate-eq-4" />
+                <span className="w-1 bg-gradient-to-t from-amber-500 to-amber-300 rounded-full animate-eq-5" />
               </div>
-            </div>
-          )}
+            ) : (
+              <div className="absolute inset-0 bg-black/20 group-hover:bg-black/50 transition-colors flex items-center justify-center">
+                <div className="w-8 h-8 rounded-full bg-white/95 text-slate-900 flex items-center justify-center shadow-md transform group-hover:scale-110 active:scale-95 transition-all opacity-0 group-hover:opacity-100">
+                  <FaPlay className="text-[11px] ml-0.5 text-amber-600" />
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* O'rta qism: Qo'shiq nomi, ijrochi va teglar */}
+        <div className="flex-1 min-w-0 pr-1">
+          <div className="flex items-center gap-1.5 mb-0.5">
+            <h3 className={`font-bold text-sm sm:text-base truncate transition-colors ${
+              isCurrent ? 'text-amber-400' : 'text-white group-hover:text-amber-300'
+            }`}>
+              {song.title}
+            </h3>
+
+            {/* Til nishoni */}
+            {song.language && (
+              <span className="px-1.5 py-0.2 text-[9px] font-bold rounded bg-slate-800 text-slate-300 shrink-0 border border-slate-700/80">
+                {song.language === 'ru' ? 'RU' : song.language === 'en' ? 'EN' : song.language === 'es' ? 'ES' : 'UZ'}
+              </span>
+            )}
+          </div>
+
+          <p className="text-xs text-slate-400 truncate font-medium mb-1.5">
+            {song.artist}
+          </p>
+
+          {/* Teglar qatori */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {isForeign && (
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-300 text-[10px] font-bold border border-amber-500/30">
+                <FaLanguage className="text-[10px]" />
+                <span>Tarjimasi bor</span>
+              </span>
+            )}
+
+            {song.genre && (
+              <span className="px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider rounded-md bg-slate-800/90 text-slate-300 border border-slate-700">
+                {song.genre}
+              </span>
+            )}
+
+            {(song.isTrending || Number(song.plays) >= 900) && (
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-gradient-to-r from-orange-500 to-rose-600 text-white text-[9px] font-extrabold shadow-sm animate-pulse">
+                <FaFire className="text-[9px] text-amber-200" />
+                <span>Trend</span>
+              </span>
+            )}
+
+            <span className="hidden sm:inline-flex items-center gap-1 text-[11px] text-slate-400 font-medium">
+              <FaHeadphones className="text-[9px]" />
+              {song.plays || 0}
+            </span>
+          </div>
         </div>
       </div>
 
-      {/* O'rta qism: Qo'shiq nomi, ijrochi va teglar */}
-      <div className="flex-1 min-w-0 pr-1 pl-1">
-        <div className="flex items-center gap-1.5 mb-0.5">
-          <h3 className={`font-bold text-sm sm:text-base truncate transition-colors ${
-            isCurrent ? 'text-amber-400' : 'text-white group-hover:text-amber-300'
-          }`}>
-            {song.title}
-          </h3>
-
-          {/* Til nishoni */}
-          {song.language && (
-            <span className="px-1.5 py-0.2 text-[9px] font-bold rounded bg-slate-800 text-slate-300 shrink-0 border border-slate-700/80">
-              {song.language === 'ru' ? 'RU' : song.language === 'en' ? 'EN' : song.language === 'es' ? 'ES' : 'UZ'}
-            </span>
-          )}
-        </div>
-
-        <p className="text-xs text-slate-400 truncate font-medium mb-1.5">
-          {song.artist}
-        </p>
-
-        {/* Teglar qatori */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          {isForeign && (
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-300 text-[10px] font-bold border border-amber-500/30">
-              <FaLanguage className="text-[10px]" />
-              <span>Tarjimasi bor</span>
-            </span>
-          )}
-
-          {song.genre && (
-            <span className="px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider rounded-md bg-slate-800/90 text-slate-300 border border-slate-700">
-              {song.genre}
-            </span>
-          )}
-
-          {(song.isTrending || Number(song.plays) >= 900) && (
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-gradient-to-r from-orange-500 to-rose-600 text-white text-[9px] font-extrabold shadow-sm animate-pulse">
-              <FaFire className="text-[9px] text-amber-200" />
-              <span>Trend</span>
-            </span>
-          )}
-
-          <span className="hidden sm:inline-flex items-center gap-1 text-[11px] text-slate-400 font-medium">
-            <FaHeadphones className="text-[9px]" />
-            {song.plays || 0}
-          </span>
-        </div>
-      </div>
-
-      {/* O'ng tomondagi amallar */}
+      {/* O'ng / Pastki tomondagi amallar */}
       <div
-        className="flex items-center gap-1 sm:gap-1.5 shrink-0"
+        className="flex items-center justify-end sm:justify-start gap-1.5 shrink-0 pt-1.5 sm:pt-0 border-t border-slate-800/70 sm:border-t-0"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Matn va Tarjima tugmasi */}

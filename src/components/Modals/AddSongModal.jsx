@@ -17,6 +17,7 @@ import {
   FaFileAudio,
   FaDesktop,
   FaMobileAlt,
+  FaFire,
 } from 'react-icons/fa';
 import { DEFAULT_COVERS } from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
@@ -39,7 +40,8 @@ const AddSongModal = ({ isOpen, onClose, onAddSong }) => {
   const [title, setTitle] = useState('');
   const [artist, setArtist] = useState('');
   const [genre, setGenre] = useState('Pop');
-  const [language, setLanguage] = useState('ru'); // 'ru', 'en', 'uz', 'es'
+  const [language, setLanguage] = useState('uz'); // 'ru', 'en', 'uz', 'es'
+  const [isTrending, setIsTrending] = useState(false);
   const [summary, setSummary] = useState('');
   const [originalLyrics, setOriginalLyrics] = useState('');
   const [uzbekTranslation, setUzbekTranslation] = useState('');
@@ -256,6 +258,15 @@ const AddSongModal = ({ isOpen, onClose, onAddSong }) => {
       setErrorMsg("Iltimos, audio havola (URL) kiriting!");
       return;
     }
+    if (
+      audioSourceType === 'url' &&
+      /(youtube\.com|youtu\.be|instagram\.com|tiktok\.com|t\.me)\b/i.test(audioUrl)
+    ) {
+      setErrorMsg(
+        "YouTube, Instagram, TikTok yoki Telegram sahifa havolasi to'g'ridan-to'g'ri ijro etilmaydi! Iltimos, .mp3/.m4a fayl yuklang yoki to'g'ridan-to'g'ri audio fayl havolasini kiriting."
+      );
+      return;
+    }
     if (audioSourceType === 'record' && !audioFile) {
       setErrorMsg("Iltimos, mikrofondan ovoz yozib oling!");
       return;
@@ -280,11 +291,13 @@ const AddSongModal = ({ isOpen, onClose, onAddSong }) => {
     try {
       let finalAudio = audioUrl.trim();
       let finalCover = coverUrl.trim();
+      let fallbackAudioFile = null;
+      let fallbackCoverFile = null;
 
       // ✅ Audio fayl bo'lsa: avval serverga yuklash, keyin URL olish
       if ((audioSourceType === 'file' || audioSourceType === 'record') && audioFile) {
+        const audioBase64 = await fileToBase64(audioFile);
         try {
-          const audioBase64 = await fileToBase64(audioFile);
           const uploadRes = await fetch('/api/upload', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -292,20 +305,21 @@ const AddSongModal = ({ isOpen, onClose, onAddSong }) => {
           });
           if (uploadRes.ok) {
             const { url } = await uploadRes.json();
-            finalAudio = url; // "/uploads/audio_xxx.mp3" — server URL
+            finalAudio = url; // "/uploads/audio_xxx.mp3" — kompyuter va telefonda ishlaydigan URL
           } else {
-            // Fallback: blob URL (faqat shu qurilmada ishlaydi)
-            finalAudio = audioFilePreview || URL.createObjectURL(audioFile);
+            finalAudio = audioBase64;
+            fallbackAudioFile = audioFile;
           }
         } catch {
-          finalAudio = audioFilePreview || URL.createObjectURL(audioFile);
+          finalAudio = audioBase64;
+          fallbackAudioFile = audioFile;
         }
       }
 
       // ✅ Cover rasm fayli bo'lsa: avval serverga yuklash
       if (coverSourceType === 'file' && coverFile) {
+        const coverBase64 = await fileToBase64(coverFile);
         try {
-          const coverBase64 = await fileToBase64(coverFile);
           const uploadRes = await fetch('/api/upload', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -315,10 +329,12 @@ const AddSongModal = ({ isOpen, onClose, onAddSong }) => {
             const { url } = await uploadRes.json();
             finalCover = url; // "/uploads/cover_xxx.jpg"
           } else {
-            finalCover = coverFilePreview || DEFAULT_COVERS[0];
+            finalCover = coverBase64;
+            fallbackCoverFile = coverFile;
           }
         } catch {
-          finalCover = coverFilePreview || DEFAULT_COVERS[0];
+          finalCover = coverBase64;
+          fallbackCoverFile = coverFile;
         }
       }
 
@@ -328,12 +344,13 @@ const AddSongModal = ({ isOpen, onClose, onAddSong }) => {
         genre: genre || 'Pop',
         language: language,
         hasTranslation: language !== 'uz' && pairedLyrics.length > 0,
+        isTrending,
         lyrics: pairedLyrics,
         summary: summary.trim(),
         audio_url: finalAudio,
         cover_url: finalCover || DEFAULT_COVERS[0],
-        audioFile: null,  // Endi fayl allaqachon serverda — yuborish shart emas
-        coverFile: null,
+        audioFile: fallbackAudioFile,
+        coverFile: fallbackCoverFile,
       });
 
       setSuccessMsg(true);
@@ -343,6 +360,7 @@ const AddSongModal = ({ isOpen, onClose, onAddSong }) => {
         // Formani tozalash
         setTitle('');
         setArtist('');
+        setIsTrending(false);
         setAudioUrl('');
         setAudioFile(null);
         setAudioFilePreview('');
@@ -667,6 +685,29 @@ const AddSongModal = ({ isOpen, onClose, onAddSong }) => {
               </select>
             </div>
           </div>
+
+          {/* 3B. Trenddagi qo'shiq sifatida belgilash */}
+          <label className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-orange-500/10 border border-orange-500/30 cursor-pointer hover:bg-orange-500/15 transition-all select-none">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-orange-500 to-rose-600 text-white flex items-center justify-center shrink-0">
+                <FaFire className="text-xs" />
+              </div>
+              <div>
+                <span className="block font-bold text-white text-xs">
+                  Trenddagi qo'shiq (Top Hits) sifatida chiqarish
+                </span>
+                <span className="block text-[10px] text-slate-400">
+                  Yoqilsa, qo'shiq yuqoridagi "Trenddagi Eng Sara Qo'shiqlar" bo'limida ham ko'rinadi
+                </span>
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              checked={isTrending}
+              onChange={(e) => setIsTrending(e.target.checked)}
+              className="w-4 h-4 accent-orange-500 rounded cursor-pointer shrink-0"
+            />
+          </label>
 
           {/* 4. COVER RASMI (ALBUM ART) */}
           <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-3">

@@ -60,6 +60,10 @@ const AudioPlayer = ({
   const [activeLyricIndex, setActiveLyricIndex] = useState(0);
   const [isMobileSheetOpen, setIsMobileSheetOpen] = useState(false);
 
+  useEffect(() => {
+    setImageError(false);
+  }, [currentSong?.id, currentSong?.cover_url]);
+
   // Vaqt o'tishi bilan matn qatorini sinxronlashtirish
   useEffect(() => {
     if (!currentSong?.lyrics || currentSong.lyrics.length === 0) {
@@ -91,11 +95,12 @@ const AudioPlayer = ({
   // Kompyuter va telefonda xavfsiz yuklab olish (Download) funksiyasi
   const handleDownload = async (e) => {
     e.stopPropagation();
-    if (!currentSong?.audio_url) return;
+    const resolvedAudio = resolveMediaUrl(currentSong?.audio_url, 'audio');
+    if (!resolvedAudio) return;
 
-    if (currentSong.audio_url.startsWith('data:')) {
+    if (resolvedAudio.startsWith('data:')) {
       const link = document.createElement('a');
-      link.href = currentSong.audio_url;
+      link.href = resolvedAudio;
       link.download = `${currentSong.title} - ${currentSong.artist}.mp3`;
       document.body.appendChild(link);
       link.click();
@@ -104,7 +109,7 @@ const AudioPlayer = ({
     }
 
     try {
-      const response = await fetch(currentSong.audio_url);
+      const response = await fetch(resolvedAudio);
       const blob = await response.blob();
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -115,7 +120,7 @@ const AudioPlayer = ({
       document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
     } catch {
-      window.open(currentSong.audio_url, '_blank');
+      window.open(resolvedAudio, '_blank');
     }
   };
 
@@ -133,6 +138,13 @@ const AudioPlayer = ({
             style={{ width: `${progressPercent}%` }}
           />
         </div>
+
+        {/* Mobil uchun xatolik xabari */}
+        {audioError && (
+          <div className="bg-amber-500/15 text-amber-300 text-[11px] px-3 py-1 text-center font-semibold border-b border-amber-500/20">
+            ⚠️ {audioError}
+          </div>
+        )}
 
         {/* Jonli tarjima ko'rinishi (agar chet tili bo'lsa) */}
         {isForeign && currentLyric && (

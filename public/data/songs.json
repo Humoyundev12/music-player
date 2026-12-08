@@ -1,1 +1,18 @@
-[]
+[
+  {
+    "id": "song_1795965492065_29",
+    "title": "Bojalar",
+    "artist": "Boyvachcha",
+    "genre": "Pop",
+    "language": "ru",
+    "hasTranslation": false,
+    "lyrics": [],
+    "summary": "",
+    "audio_url": "/uploads/audio_1795965491909_3037.mp3",
+    "cover_url": "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=600&auto=format&fit=crop&q=80",
+    "plays": 0,
+    "likes": 0,
+    "liked": false,
+    "created_at": "2026-11-29T15:18:12.065Z"
+  }
+]
