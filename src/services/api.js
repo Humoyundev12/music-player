@@ -1,7 +1,7 @@
 import axios from 'axios';
 
-// Backend URL .env faylidan olinadi
-const RAW_URL = import.meta.env.VITE_API_URL || 'https://music-l8kd.onrender.com';
+// Same-origin API (Vite dev/preview, Node server va Vercel Serverless bilan bir xil domen)
+const RAW_URL = import.meta.env.VITE_CUSTOM_API_URL || '';
 export const API_BASE_URL = RAW_URL.replace(/\/+$/, '');
 
 // Axios instansiyasi
@@ -9,9 +9,8 @@ const apiClient = axios.create({
   baseURL: API_BASE_URL,
   timeout: 15000,
   headers: {
-    'Accept': 'application/json',
+    Accept: 'application/json',
   },
-  withCredentials: true,
 });
 
 // Chiroyli default cover rasmlar (agar backend cover mavjud bo'lmasa yoki xato bersa)
@@ -26,7 +25,7 @@ export const DEFAULT_COVERS = [
   'https://images.unsplash.com/photo-1459749411175-04bf5292ceea?w=600&auto=format&fit=crop&q=80',
 ];
 
-// Media URL ni to'g'irlash (serverdagi /uploads/... va nisbiy yo'llar joriy hostdan olinadi)
+// Media URL ni to'g'irlash (/api/media/..., /uploads/..., /data/... joriy domendan olinadi)
 export const resolveMediaUrl = (url, fallbackType = 'audio', id = 0) => {
   if (!url) {
     if (fallbackType === 'cover') {
@@ -36,7 +35,6 @@ export const resolveMediaUrl = (url, fallbackType = 'audio', id = 0) => {
     return '';
   }
 
-  // Agar to'liq URL, blob yoki base64 data bo'lsa
   if (
     url.startsWith('http://') ||
     url.startsWith('https://') ||
@@ -46,18 +44,30 @@ export const resolveMediaUrl = (url, fallbackType = 'audio', id = 0) => {
     return url;
   }
 
-  // Mahalliy serverga yuklangan fayllar (/uploads/..., /data/..., /logo.png)
   const cleanPath = url.startsWith('/') ? url : `/${url}`;
   if (
+    cleanPath.startsWith('/api/') ||
     cleanPath.startsWith('/uploads/') ||
     cleanPath.startsWith('/data/') ||
     cleanPath === '/logo.png'
   ) {
-    return cleanPath;
+    return `${API_BASE_URL}${cleanPath}`;
   }
 
-  // Boshqa nisbiy backend yo'li bo'lsa
   return `${API_BASE_URL}${cleanPath}`;
+};
+
+// Ma'lumotlar bazasi holatini tekshirish
+export const checkDbHealthApi = async () => {
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/health`, { cache: 'no-store' });
+    if (!res.ok) return { ok: false, db: 'unreachable' };
+    const ct = res.headers.get('content-type') || '';
+    if (!ct.includes('application/json')) return { ok: false, db: 'static_only' };
+    return await res.json();
+  } catch {
+    return { ok: false, db: 'offline' };
+  }
 };
 
 // Qo'shiqlarni olish
@@ -71,8 +81,7 @@ export const fetchGenresApi = async () => {
   try {
     const response = await apiClient.get('/api/genres');
     return response.data;
-  } catch (error) {
-    console.warn("Janrlarni olishda xato:", error);
+  } catch {
     return ['Pop', 'Lo-Fi', 'Electronic', 'Rock', 'Jazz', 'Ethno', 'Chill'];
   }
 };
@@ -80,45 +89,23 @@ export const fetchGenresApi = async () => {
 // Qo'shiqni tinglash sonini oshirish
 export const playSongApi = async (songId) => {
   try {
-    const response = await apiClient.post(`/api/songs/${songId}/play`);
+    const response = await apiClient.post(`/api/songs/${encodeURIComponent(songId)}/play`);
     return response.data;
   } catch (error) {
-    console.warn("Play api xatoligi:", error?.message);
+    console.warn('Play api xatoligi:', error?.message);
     return null;
   }
 };
 
 // Like bosish
-export const toggleLikeApi = async (songId) => {
-  const response = await apiClient.post(`/api/songs/${songId}/like`);
+export const toggleLikeApi = async (songId, liked = true) => {
+  const response = await apiClient.post(`/api/songs/${encodeURIComponent(songId)}/like`, { liked });
   return response.data;
 };
 
-// Yangi qo'shiq qo'shish (Backendga yuborish)
+// Yangi qo'shiq qo'shish
 export const addSongApi = async (songData) => {
-  const formData = new FormData();
-  formData.append('title', songData.title);
-  formData.append('artist', songData.artist);
-  formData.append('genre', songData.genre || 'Pop');
-  
-  if (songData.audio_url) {
-    formData.append('audio_url', songData.audio_url);
-  }
-  if (songData.cover_url) {
-    formData.append('cover_url', songData.cover_url);
-  }
-  if (songData.audioFile) {
-    formData.append('audio', songData.audioFile);
-  }
-  if (songData.coverFile) {
-    formData.append('cover', songData.coverFile);
-  }
-
-  const response = await apiClient.post('/api/admin/songs', formData, {
-    headers: {
-      'Content-Type': 'multipart/form-data',
-    },
-  });
+  const response = await apiClient.post('/api/songs', songData);
   return response.data;
 };
 
