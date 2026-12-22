@@ -19,9 +19,24 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  const login = (userData) => {
-    setUser(userData);
-    localStorage.setItem("user", JSON.stringify(userData));
+  const login = async (username, password) => {
+    try {
+      const userData =
+        typeof username === "object" && username !== null
+          ? username
+          : { username, name: username };
+
+      setUser(userData);
+      localStorage.setItem("user", JSON.stringify(userData));
+
+      return { success: true, user: userData };
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  };
+
+  const register = async (username, password) => {
+    return login(username, password);
   };
 
   const logout = () => {
@@ -30,7 +45,16 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, isAuthenticated: !!user }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        login,
+        register,
+        logout,
+        isAuthenticated: !!user,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
